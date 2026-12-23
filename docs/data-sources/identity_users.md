@@ -3,12 +3,12 @@
 page_title: "stackit_identity_users Data Source - stackit"
 subcategory: ""
 description: |-
-  Lists STACKIT Identity users in an organization, optionally filtered by email.
+  Lists STACKIT Identity users in an organization, optionally filtered by display name.
 ---
 
 # stackit_identity_users (Data Source)
 
-Lists STACKIT Identity users in an organization, optionally filtered by email.
+Lists STACKIT Identity users in an organization, optionally filtered by display name.
 
 ## Example Usage
 
@@ -29,19 +29,22 @@ data "stackit_identity_users" "users" {
 
 ### Optional
 
-- `email_regex` (String) Optional regular expression to filter users by email.
-- `sort_ascending` (Boolean) If set to `true`, users are sorted in ascending lexicographical order by email. Defaults to `false` (descending).
+- `display_name` (String) Optional filter to list users by display name.
+- `sort_ascending` (Boolean) If set to `true`, users are sorted in ascending lexicographical order by display name. Defaults to `false` (descending).
 
 ### Read-Only
 
 - `id` (String) Terraform's internal resource ID, structured as "`organization_id`".
 - `items` (Attributes List) The list of identity users matching the provided filters. (see [below for nested schema](#nestedatt--items))
+- `total_size` (Number) Number of listed users
 
 <a id="nestedatt--items"></a>
 ### Nested Schema for `items`
 
 Read-Only:
 
-- `display_name` (String) Display name of the user.
-- `email` (String) Email of the user.
-- `user_id` (String) The internal UUID of the user.
+- `created_at` (String) Timestamp of the creation date.
+- `display_name` (String)
+- `email` (String) Email address of the user.
+- `id` (String) The internal UUID of the user.
+- `origin` (String) The system of origin for the resource.

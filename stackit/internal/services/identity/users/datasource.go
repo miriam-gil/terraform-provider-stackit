@@ -21,9 +21,11 @@ var (
 )
 
 type UserItem struct {
-	UserId      types.String `tfsdk:"user_id"`
+	UserId      types.String `tfsdk:"id"`
 	Email       types.String `tfsdk:"email"`
 	DisplayName types.String `tfsdk:"display_name"`
+	Origin      types.String `tfsdk:"origin"`
+	CreatedAt   types.String `tfsdk:"created_at"`
 }
 
 type Model struct {
@@ -32,6 +34,7 @@ type Model struct {
 	DisplayName    types.String `tfsdk:"display_name"`
 	SortAscending  types.Bool   `tfsdk:"sort_ascending"`
 	Items          []UserItem   `tfsdk:"items"`
+	TotalSize      types.Int64  `tfsdk:"total_size"`
 }
 
 func NewUsersDataSource() datasource.DataSource {
@@ -56,16 +59,29 @@ func (r *usersDataSource) Metadata(_ context.Context, req datasource.MetadataReq
 }
 
 func (r *usersDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+	descriptions := map[string]string{
+		"id":              "Terraform's internal resource ID, structured as \"`organization_id`\".",
+		"organization_id": "STACKIT Organization ID.",
+		"display_name":    "Optional filter to list users by display name.",
+		"sort_ascending":  "If set to `true`, users are sorted in ascending lexicographical order by display name. Defaults to `false` (descending).",
+		"total_size":      "Number of listed users",
+		"items":           "The list of identity users matching the provided filters.",
+		"item_id":         "The internal UUID of the user.",
+		"item_email":      "Email address of the user.",
+		"item_origin":     "The system of origin for the resource.",
+		"item_created_at": "Timestamp of the creation date.",
+	}
+
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Lists STACKIT Identity users in an organization, optionally filtered by display name.",
 		Description:         "Lists STACKIT Identity users in an organization, optionally filtered by display name.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				Description: "Terraform's internal resource ID, structured as \"`organization_id`\".",
+				Description: descriptions["id"],
 				Computed:    true,
 			},
 			"organization_id": schema.StringAttribute{
-				Description: "STACKIT Organization ID.",
+				Description: descriptions["organization_id"],
 				Required:    true,
 				Validators: []validator.String{
 					validate.UUID(),
@@ -73,28 +89,40 @@ func (r *usersDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, 
 				},
 			},
 			"display_name": schema.StringAttribute{
-				Description: "Optional filter to list users by display name.",
+				Description: descriptions["display_name"],
 				Optional:    true,
 			},
 			"sort_ascending": schema.BoolAttribute{
-				Description: "If set to `true`, users are sorted in ascending lexicographical order by display name. Defaults to `false` (descending).",
+				Description: descriptions["sort_ascending"],
 				Optional:    true,
 			},
+			"total_size": schema.Int64Attribute{
+				Description: descriptions["total_size"],
+				Computed:    true,
+			},
 			"items": schema.ListNestedAttribute{
-				Description: "The list of identity users matching the provided filters.",
+				Description: descriptions["items"],
 				Computed:    true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"user_id": schema.StringAttribute{
-							Description: "The internal UUID of the user.",
+						"id": schema.StringAttribute{
+							Description: descriptions["item_id"],
 							Computed:    true,
 						},
 						"email": schema.StringAttribute{
-							Description: "Email of the user.",
+							Description: descriptions["item_email"],
 							Computed:    true,
 						},
 						"display_name": schema.StringAttribute{
-							Description: "Display name of the user.",
+							Description: descriptions["item_display_name"],
+							Computed:    true,
+						},
+						"origin": schema.StringAttribute{
+							Description: descriptions["item_origin"],
+							Computed:    true,
+						},
+						"created_at": schema.StringAttribute{
+							Description: descriptions["item_created_at"],
 							Computed:    true,
 						},
 					},
@@ -178,18 +206,22 @@ func mapUsersDataSourceFields(apiItems []identity.User, model *Model) error {
 		return fmt.Errorf("model input is nil")
 	}
 
-	items := make([]UserItem, len(apiItems))
+	totalSize := len(apiItems)
+	items := make([]UserItem, totalSize)
 	for i := range apiItems {
 		item := UserItem{
 			UserId:      types.StringValue(apiItems[i].Id),
 			Email:       types.StringValue(apiItems[i].Email),
 			DisplayName: types.StringValue(apiItems[i].DisplayName),
+			Origin:      types.StringValue(string(apiItems[i].Origin)),
+			CreatedAt:   types.StringValue(apiItems[i].CreatedAt),
 		}
 
 		items[i] = item
 	}
 
 	model.Id = model.OrganizationId
+	model.TotalSize = types.Int64Value(int64(totalSize))
 	model.Items = items
 
 	return nil

@@ -22,6 +22,17 @@ var (
 	_ datasource.DataSource = &groupDataSource{}
 )
 
+type DataSourceModel struct {
+	Id             types.String `tfsdk:"id"`
+	OrganizationId types.String `tfsdk:"organization_id"`
+	GroupId        types.String `tfsdk:"group_id"`
+	DisplayName    types.String `tfsdk:"display_name"`
+	Description    types.String `tfsdk:"description"`
+	Origin         types.String `tfsdk:"origin"`
+	CreatedAt      types.String `tfsdk:"created_at"`
+	IsTopLevel     types.Bool   `tfsdk:"is_top_level"`
+}
+
 // NewGroupDataSource creates a new instance of the groupDataSource.
 func NewGroupDataSource() datasource.DataSource {
 	return &groupDataSource{}
@@ -57,6 +68,9 @@ func (r *groupDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, 
 		"group_id":        "The internal UUID of the group to look up.",
 		"display_name":    "Display name of the group.",
 		"description":     "Description of the group's purpose.",
+		"origin":          "The system of origin for the resource.",
+		"created_at":      "Timestamp of the creation date.",
+		"is_top_level":    "If it is `true`, the group is the parent group and if it is `false`, the group is a child group.",
 	}
 
 	resp.Schema = schema.Schema{
@@ -91,13 +105,25 @@ func (r *groupDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, 
 				Description: descriptions["description"],
 				Computed:    true,
 			},
+			"origin": schema.StringAttribute{
+				Description: descriptions["origin"],
+				Computed:    true,
+			},
+			"created_at": schema.StringAttribute{
+				Description: descriptions["created_at"],
+				Computed:    true,
+			},
+			"is_top_level": schema.BoolAttribute{
+				Description: descriptions["is_top_level"],
+				Computed:    true,
+			},
 		},
 	}
 }
 
 // Read reads the group from the API and updates the state.
 func (r *groupDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) { // nolint:gocritic // function signature required by Terraform
-	var model Model
+	var model DataSourceModel
 	diags := req.Config.Get(ctx, &model)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -135,7 +161,7 @@ func (r *groupDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 	resp.Diagnostics.Append(diags...)
 }
 
-func mapGroupDataSourceFields(resp *identity.Group, model *Model) error {
+func mapGroupDataSourceFields(resp *identity.Group, model *DataSourceModel) error {
 	if resp == nil {
 		return fmt.Errorf("response input is nil")
 	}
@@ -146,9 +172,13 @@ func mapGroupDataSourceFields(resp *identity.Group, model *Model) error {
 	orgId := model.OrganizationId.ValueString()
 	groupId := model.GroupId.ValueString()
 
-	model.Id = types.StringValue(fmt.Sprintf("%s,%s", orgId, groupId))
+	model.Id = types.StringValue(fmt.Sprintf("%s%s%s", orgId, core.Separator, groupId))
+	model.GroupId = types.StringValue(groupId)
 	model.DisplayName = types.StringValue(resp.DisplayName)
 	model.Description = types.StringValue(resp.Description)
+	model.Origin = types.StringValue(string(resp.Origin))
+	model.CreatedAt = types.StringValue(resp.CreatedAt)
+	model.IsTopLevel = types.BoolValue(resp.IsTopLevel)
 
 	return nil
 }

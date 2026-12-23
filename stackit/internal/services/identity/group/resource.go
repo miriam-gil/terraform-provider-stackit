@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -29,13 +30,17 @@ var (
 	_ resource.ResourceWithImportState = &groupResource{}
 )
 
-// Model maps the Terraform state to the resource schema.
-type Model struct {
+// ResourceModel maps the Terraform state to the resource schema.
+type ResourceModel struct {
 	Id             types.String `tfsdk:"id"`
 	OrganizationId types.String `tfsdk:"organization_id"`
 	GroupId        types.String `tfsdk:"group_id"`
 	DisplayName    types.String `tfsdk:"display_name"`
 	Description    types.String `tfsdk:"description"`
+	Origin         types.String `tfsdk:"origin"`
+	CreatedAt      types.String `tfsdk:"created_at"`
+	UpdatedAt      types.String `tfsdk:"updated_at"`
+	IsTopLevel     types.Bool   `tfsdk:"is_top_level"`
 }
 
 func NewGroupResource() resource.Resource {
@@ -68,6 +73,10 @@ func (r *groupResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 		"group_id":        "The internal UUID of the group.",
 		"display_name":    "Display name of the group.",
 		"description":     "Description of the group.",
+		"origin":          "The system of origin for the resource.",
+		"created_at":      "Timestamp of the creation date.",
+		"updated_at":      "Timestamp of the update date.",
+		"is_top_level":    "If it is `true`, the group is the parent group and if it is `false`, the group is a child group.",
 	}
 
 	resp.Schema = schema.Schema{
@@ -86,9 +95,7 @@ func (r *groupResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 					validate.UUID(),
 					validate.NoSeparator(),
 				},
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"group_id": schema.StringAttribute{
 				Description:   descriptions["group_id"],
@@ -106,12 +113,31 @@ func (r *groupResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				Description: descriptions["description"],
 				Optional:    true,
 			},
+			"origin": schema.StringAttribute{
+				Description:   descriptions["origin"],
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"created_at": schema.StringAttribute{
+				Description:   descriptions["created_at"],
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"updated_at": schema.StringAttribute{
+				Description: descriptions["updated_at"],
+				Computed:    true,
+			},
+			"is_top_level": schema.BoolAttribute{
+				Description:   descriptions["is_top_level"],
+				Computed:      true,
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
 		},
 	}
 }
 
 func (r *groupResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var model Model
+	var model ResourceModel
 	diags := req.Plan.Get(ctx, &model)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -151,7 +177,7 @@ func (r *groupResource) Create(ctx context.Context, req resource.CreateRequest, 
 }
 
 func (r *groupResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var model Model
+	var model ResourceModel
 	diags := req.State.Get(ctx, &model)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -185,7 +211,7 @@ func (r *groupResource) Read(ctx context.Context, req resource.ReadRequest, resp
 }
 
 func (r *groupResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var model Model
+	var model ResourceModel
 	diags := req.Plan.Get(ctx, &model)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -220,7 +246,7 @@ func (r *groupResource) Update(ctx context.Context, req resource.UpdateRequest, 
 }
 
 func (r *groupResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var model Model
+	var model ResourceModel
 	diags := req.State.Get(ctx, &model)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -266,7 +292,7 @@ func (r *groupResource) ImportState(ctx context.Context, req resource.ImportStat
 	tflog.Info(ctx, "Identity group state imported")
 }
 
-func toCreatePayload(model *Model) (identity.CreateGroupPayload, error) {
+func toCreatePayload(model *ResourceModel) (identity.CreateGroupPayload, error) {
 	if model == nil {
 		return identity.CreateGroupPayload{}, fmt.Errorf("nil model")
 	}
@@ -277,7 +303,7 @@ func toCreatePayload(model *Model) (identity.CreateGroupPayload, error) {
 	}, nil
 }
 
-func toUpdatePayload(model *Model) (identity.UpdateGroupPayload, error) {
+func toUpdatePayload(model *ResourceModel) (identity.UpdateGroupPayload, error) {
 	if model == nil {
 		return identity.UpdateGroupPayload{}, fmt.Errorf("nil model")
 	}
@@ -288,7 +314,7 @@ func toUpdatePayload(model *Model) (identity.UpdateGroupPayload, error) {
 	}, nil
 }
 
-func mapCreateFields(resp *identity.CreateGroupResponse, model *Model) error {
+func mapCreateFields(resp *identity.CreateGroupResponse, model *ResourceModel) error {
 	if resp == nil {
 		return fmt.Errorf("response input is nil")
 	}
@@ -305,11 +331,17 @@ func mapCreateFields(resp *identity.CreateGroupResponse, model *Model) error {
 	model.GroupId = types.StringPointerValue(resp.Id)
 	model.DisplayName = types.StringPointerValue(resp.DisplayName)
 	model.Description = types.StringPointerValue(resp.Description)
+	model.Origin = types.StringPointerValue((*string)(resp.Origin))
+	model.CreatedAt = types.StringPointerValue(resp.CreatedAt)
+
+	// These fields are not included in the response.
+	model.UpdatedAt = types.StringPointerValue(resp.CreatedAt)
+	model.IsTopLevel = types.BoolValue(true)
 
 	return nil
 }
 
-func mapFields(resp *identity.Group, model *Model) error {
+func mapFields(resp *identity.Group, model *ResourceModel) error {
 	if resp == nil {
 		return fmt.Errorf("response input is nil")
 	}
@@ -323,11 +355,14 @@ func mapFields(resp *identity.Group, model *Model) error {
 	model.GroupId = types.StringValue(resp.Id)
 	model.DisplayName = types.StringValue(resp.DisplayName)
 	model.Description = types.StringValue(resp.Description)
+	model.Origin = types.StringValue(string(resp.Origin))
+	model.CreatedAt = types.StringValue(resp.CreatedAt)
+	model.IsTopLevel = types.BoolValue(resp.IsTopLevel)
 
 	return nil
 }
 
-func mapUpdateFields(resp *identity.UpdateGroupResponse, model *Model) error {
+func mapUpdateFields(resp *identity.UpdateGroupResponse, model *ResourceModel) error {
 	if resp == nil {
 		return fmt.Errorf("response input is nil")
 	}
@@ -335,8 +370,14 @@ func mapUpdateFields(resp *identity.UpdateGroupResponse, model *Model) error {
 		return fmt.Errorf("model input is nil")
 	}
 
+	orgId := model.OrganizationId.ValueString()
+
+	model.Id = types.StringValue(fmt.Sprintf("%s%s%s", orgId, core.Separator, *resp.Id))
+	model.GroupId = types.StringPointerValue(resp.Id)
 	model.DisplayName = types.StringPointerValue(resp.DisplayName)
 	model.Description = types.StringPointerValue(resp.Description)
+	model.CreatedAt = types.StringPointerValue(resp.CreatedAt)
+	model.UpdatedAt = types.StringPointerValue(resp.UpdatedAt)
 
 	return nil
 }

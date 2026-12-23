@@ -24,6 +24,7 @@ Gets the list of members for a STACKIT Identity group.
 
 - `id` (String) Terraform's internal resource ID, structured as "`organization_id`,`group_id`".
 - `members` (Attributes List) List of members associated with the group. (see [below for nested schema](#nestedatt--members))
+- `total_size` (Number) Number of listed group members.
 
 <a id="nestedatt--members"></a>
 ### Nested Schema for `members`

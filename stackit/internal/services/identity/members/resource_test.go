@@ -65,6 +65,8 @@ func TestToUpdatePayload(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
+			t.Parallel()
+
 			output := toUpdatePayload(tt.input)
 			diff := cmp.Diff(output, tt.expected)
 			if diff != "" {
@@ -178,6 +180,8 @@ func TestMapFields(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
+			t.Parallel()
+
 			mapFields(tt.input, tt.initialModel)
 			diff := cmp.Diff(*tt.initialModel, tt.expectedModel, cmp.AllowUnexported(types.String{}))
 			if diff != "" {

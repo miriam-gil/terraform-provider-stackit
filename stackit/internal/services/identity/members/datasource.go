@@ -32,6 +32,7 @@ type Model struct {
 	OrganizationId types.String `tfsdk:"organization_id"`
 	GroupId        types.String `tfsdk:"group_id"`
 	Members        []MemberItem `tfsdk:"members"`
+	TotalSize      types.Int64  `tfsdk:"total_size"`
 }
 
 func NewGroupMemberDataSource() datasource.DataSource {
@@ -60,6 +61,7 @@ func (r *memberDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 		"id":              "Terraform's internal resource ID, structured as \"`organization_id`,`group_id`\".",
 		"organization_id": "STACKIT Organization ID.",
 		"group_id":        "The internal UUID of the group.",
+		"total_size":      "Number of listed group members.",
 		"members":         "List of members associated with the group.",
 		"member_id":       "The ID of the member (user, service account, or group).",
 		"member_type":     "The type of the member. Valid values are `user`, `service_account`, `group`.",
@@ -88,6 +90,10 @@ func (r *memberDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 					validate.UUID(),
 					validate.NoSeparator(),
 				},
+			},
+			"total_size": schema.Int64Attribute{
+				Description: descriptions["total_size"],
+				Computed:    true,
 			},
 			"members": schema.ListNestedAttribute{
 				Description: descriptions["members"],
@@ -176,7 +182,8 @@ func mapMembersDataSourceFields(apiItems []identity.Member, model *Model) error 
 		return fmt.Errorf("model input is nil")
 	}
 
-	members := make([]MemberItem, len(apiItems))
+	totalSize := len(apiItems)
+	members := make([]MemberItem, totalSize)
 	for i := range apiItems {
 		members[i] = MemberItem{
 			Id:   types.StringPointerValue(apiItems[i].Id),
@@ -188,6 +195,7 @@ func mapMembersDataSourceFields(apiItems []identity.Member, model *Model) error 
 	groupId := model.GroupId.ValueString()
 
 	model.Id = types.StringValue(fmt.Sprintf("%s%s%s", orgId, core.Separator, groupId))
+	model.TotalSize = types.Int64Value(int64(totalSize))
 	model.Members = members
 
 	return nil

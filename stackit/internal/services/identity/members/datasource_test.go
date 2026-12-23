@@ -45,6 +45,7 @@ func TestMapMembersDataSourceFields(t *testing.T) {
 				Id:             types.StringValue(orgId + core.Separator + groupId),
 				OrganizationId: types.StringValue(orgId),
 				GroupId:        types.StringValue(groupId),
+				TotalSize:      types.Int64Value(2),
 				Members: []MemberItem{
 					{
 						Id:   types.StringValue("user-id-1"),
@@ -69,6 +70,7 @@ func TestMapMembersDataSourceFields(t *testing.T) {
 				Id:             types.StringValue(orgId + core.Separator + groupId),
 				OrganizationId: types.StringValue(orgId),
 				GroupId:        types.StringValue(groupId),
+				TotalSize:      types.Int64Value(0),
 				Members:        []MemberItem{},
 			},
 			isValid: true,
@@ -89,6 +91,7 @@ func TestMapMembersDataSourceFields(t *testing.T) {
 				Id:             types.StringValue(orgId + core.Separator + groupId),
 				OrganizationId: types.StringValue(orgId),
 				GroupId:        types.StringValue(groupId),
+				TotalSize:      types.Int64Value(1),
 				Members: []MemberItem{
 					{
 						Id:   types.StringNull(),
@@ -108,6 +111,8 @@ func TestMapMembersDataSourceFields(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
+			t.Parallel()
+
 			err := mapMembersDataSourceFields(tt.input, tt.initialModel)
 
 			if !tt.isValid && err == nil {
@@ -118,7 +123,11 @@ func TestMapMembersDataSourceFields(t *testing.T) {
 			}
 
 			if tt.isValid {
-				diff := cmp.Diff(*tt.initialModel, tt.expectedModel, cmp.AllowUnexported(types.String{}))
+				diff := cmp.Diff(
+					*tt.initialModel,
+					tt.expectedModel,
+					cmp.AllowUnexported(types.String{}, types.Int64{}),
+				)
 				if diff != "" {
 					t.Fatalf("Data does not match: %s", diff)
 				}

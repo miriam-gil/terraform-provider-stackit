@@ -29,19 +29,23 @@ data "stackit_identity_groups" "group" {
 
 ### Optional
 
-- `display_name_regex` (String) Optional regular expression to filter groups by display name.
+- `display_name` (String) Optional filter to list groups by display name.
 - `sort_ascending` (Boolean) If set to `true`, groups are sorted in ascending lexicographical order by display name. Defaults to `false` (descending).
 
 ### Read-Only
 
 - `id` (String) Terraform's internal resource ID, structured as "`organization_id`".
 - `items` (Attributes List) The list of identity groups matching the provided filters. (see [below for nested schema](#nestedatt--items))
+- `total_size` (Number) Number of listed groups
 
 <a id="nestedatt--items"></a>
 ### Nested Schema for `items`
 
 Read-Only:
 
+- `created_at` (String) Timestamp of the creation date.
 - `description` (String) Description of the group.
 - `display_name` (String) Display name of the group.
-- `group_id` (String) The internal UUID of the group.
+- `id` (String) The internal UUID of the group.
+- `is_top_level` (Boolean) If it is `true`, the group is the parent group and if it is `false`, the group is a child group.
+- `origin` (String) The system of origin for the resource.

@@ -86,6 +86,8 @@ func TestMapUserDataSourceFields(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
+			t.Parallel()
+
 			err := mapUserDataSourceFields(tt.input, tt.initialModel)
 
 			if !tt.isValid && err == nil {
